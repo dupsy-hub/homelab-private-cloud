@@ -5,7 +5,7 @@ name: e2e
 # or by hand.
 on:
   pull_request:
-    paths: [scripts/**, .github/workflows/e2e.yml]
+    paths: [scripts/**, terraform/**, .github/workflows/e2e.yml]
   workflow_dispatch:
 
 permissions:
@@ -23,14 +23,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
       - name: Install Proxmox
         run: scripts/start-proxmox.sh
 
       - name: Set up the private network
         run: scripts/on-proxmox.sh scripts/setup-network.sh
 
-      - name: Check that it can run servers
-        run: scripts/on-proxmox.sh scripts/check-proxmox.sh
+      - name: Create the servers with Terraform
+        run: |
+          (umask 077 && scripts/on-proxmox.sh scripts/create-token.sh >work/token)
+          scripts/terraform.sh init -input=false
+          scripts/terraform.sh apply -input=false -auto-approve
+
+      - name: Check the servers
+        run: scripts/check-servers.sh
 
       - name: Show the console if something failed
         if: failure()
