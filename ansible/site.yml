@@ -5,3 +5,10 @@
   roles:
     - base
     - docker
+
+- name: Set up the login system
+  hosts: identity
+  become: true
+  roles:
+    - authentik
+    - https

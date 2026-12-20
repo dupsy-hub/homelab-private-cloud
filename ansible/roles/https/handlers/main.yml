@@ -1,0 +1,5 @@
+- name: Restart Caddy
+  ansible.builtin.command:
+    cmd: docker compose restart
+    chdir: /opt/https
+  changed_when: true

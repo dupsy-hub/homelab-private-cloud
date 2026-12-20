@@ -1,0 +1,60 @@
+# {{ ansible_managed }}
+# Based on Authentik's own compose file. It is not given control of Docker,
+# which it needs only for a feature that is not used here.
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d
+  restart: unless-stopped
+  shm_size: 512mb
+  healthcheck:
+    test: [CMD, ak, healthcheck]
+    interval: 10s
+    timeout: 30s
+    retries: 3
+    start_period: 600s # the first start creates the database, which can be slow
+  depends_on:
+    postgresql:
+      condition: service_healthy
+  environment:
+    AUTHENTIK_SECRET_KEY: "{{ authentik_secret_key }}"
+    AUTHENTIK_POSTGRESQL__HOST: postgresql
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD: "{{ authentik_database_password }}"
+    AUTHENTIK_WEB__BASE_URL: "https://{{ https_name }}"
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    # Read only at the first start: the administrator, akadmin.
+    AUTHENTIK_BOOTSTRAP_PASSWORD: "{{ authentik_admin_password }}"
+    AUTHENTIK_BOOTSTRAP_TOKEN: "{{ authentik_admin_token }}"
+    AUTHENTIK_BOOTSTRAP_EMAIL: admin@home.arpa
+  volumes:
+    - data:/data
+
+services:
+  postgresql:
+    image: docker.io/library/postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: "{{ authentik_database_password }}"
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -d authentik -U authentik]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - database:/var/lib/postgresql/data
+
+  server:
+    <<: *authentik
+    command: server
+    ports:
+      - 127.0.0.1:9000:9000 # only Caddy, on this server, can reach it
+
+  worker:
+    <<: *authentik
+    command: worker
+
+volumes:
+  database:
+  data:

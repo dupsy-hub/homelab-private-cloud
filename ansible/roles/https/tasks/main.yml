@@ -1,0 +1,36 @@
+# Caddy receives HTTPS on port 443 and passes it to the app on the same server.
+- name: Create the folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: [/opt/https, /opt/https/config]
+
+- name: Copy the certificate and its key
+  ansible.builtin.copy:
+    src: "{{ secrets_dir }}/{{ https_name }}.{{ item }}"
+    dest: "/opt/https/config/server.{{ item }}"
+    mode: "0600"
+  loop: [crt, key]
+  diff: false
+  notify: Restart Caddy
+
+- name: Write Caddy's settings
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /opt/https/config/Caddyfile
+    mode: "0600"
+  notify: Restart Caddy
+
+- name: Write the container's settings
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/https/compose.yml
+    mode: "0600"
+
+- name: Start Caddy
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait --wait-timeout 120
+    chdir: /opt/https
+  register: https_up
+  changed_when: https_up.stderr is search('Created|Recreated|Started')

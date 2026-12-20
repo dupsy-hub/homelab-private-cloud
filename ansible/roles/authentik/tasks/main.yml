@@ -1,0 +1,20 @@
+- name: Create the folder
+  ansible.builtin.file:
+    path: /opt/authentik
+    state: directory
+    mode: "0700"
+
+- name: Write the settings, which contain passwords
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/authentik/compose.yml
+    mode: "0600"
+  diff: false
+
+# The first start creates the database, which takes a few minutes.
+- name: Start Authentik and wait until it is ready
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait --wait-timeout 900
+    chdir: /opt/authentik
+  register: authentik_up
+  changed_when: authentik_up.stderr is search('Created|Recreated|Started')
