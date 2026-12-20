@@ -34,4 +34,4 @@ jobs:
 
       - name: Show the console if something failed
         if: failure()
-        run: grep -vE 'cloud-init|audit:' work/console.log | tail -n 60
+        run: grep -vE 'cloud-init|audit|systemd-ssh-generator' work/console.log | tail -n 60

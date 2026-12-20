@@ -17,5 +17,18 @@ iface vmbr0 inet static
   post-up iptables -t nat -A POSTROUTING -s 10.10.10.0/24 ! -o vmbr0 -j MASQUERADE
   post-down iptables -t nat -D POSTROUTING -s 10.10.10.0/24 ! -o vmbr0 -j MASQUERADE
 INTERFACES
-ifup vmbr0
+
+# Only one network command can run at a time, and the installation may have just
+# started one. Wait for it to finish.
+start=$SECONDS
+until output=$(ifup vmbr0 2>&1); do
+  if ((SECONDS - start > 60)); then
+    echo "The network did not start: $output" >&2
+    pgrep -af 'ifup|ifreload|ifquery' >&2 || true
+    systemctl status networking --no-pager >&2 || true
+    exit 1
+  fi
+  sleep 1
+done
+echo "Ready after $((SECONDS - start)) seconds"
 ip -brief address show vmbr0
