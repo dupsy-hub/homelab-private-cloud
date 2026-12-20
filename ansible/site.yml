@@ -1,0 +1,7 @@
+# Sets up every server. Safe to run again: it only changes what is different.
+- name: Set up the servers
+  hosts: all
+  become: true
+  roles:
+    - base
+    - docker

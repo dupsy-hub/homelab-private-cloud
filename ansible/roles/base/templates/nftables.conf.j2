@@ -1,0 +1,30 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Replaces only its own table, so Docker's rules stay.
+table inet firewall
+delete table inet firewall
+
+table inet firewall {
+  # Connections to this server.
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iif lo accept
+    meta l4proto { icmp, icmpv6 } accept
+    ip saddr {{ base_ssh_from }} tcp dport 22 accept
+{% if base_open_ports %}
+    tcp dport { {{ base_open_ports | join(', ') }} } accept
+{% endif %}
+  }
+
+  # Connections to containers. Docker opens every published port to everybody,
+  # and they do not pass the rules above. So check them here.
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    ct state established,related accept
+{% if base_open_ports %}
+    iifname "{{ ansible_facts.default_ipv4.interface }}" ct original proto-dst { {{ base_open_ports | join(', ') }} } accept
+{% endif %}
+    iifname "{{ ansible_facts.default_ipv4.interface }}" drop
+  }
+}

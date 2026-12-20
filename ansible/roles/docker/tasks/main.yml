@@ -1,0 +1,19 @@
+# From Debian itself, so the daily security updates include it.
+- name: Install Docker
+  ansible.builtin.apt:
+    name: [docker.io, docker-cli, docker-compose]
+    install_recommends: false
+    lock_timeout: 300
+
+- name: Write Docker's settings
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Start Docker, now and after every restart
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true

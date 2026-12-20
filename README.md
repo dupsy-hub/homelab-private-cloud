@@ -6,14 +6,14 @@ sign-on.
 There is no permanent server. GitHub Actions installs a real Proxmox on a
 temporary machine, tests the project on it, and throws it away.
 
-> Status: in progress. Terraform creates the servers on Proxmox in the test.
-> Ansible and single sign-on come next.
+> Status: in progress. In the test, Terraform creates the servers on Proxmox and
+> Ansible sets them up. Single sign-on comes next.
 
 ## Roadmap
 
 - [x] Proxmox running inside a GitHub Actions job
 - [x] Virtual machines created with Terraform
-- [ ] Servers set up with Ansible
+- [x] Servers set up with Ansible
 - [ ] Single sign-on with Authentik, used by Grafana
 - [ ] Proxmox using the same login
 
@@ -39,6 +39,11 @@ They are listed in [`terraform/variables.tf`](terraform/variables.tf). To add
 one, add a line there. They run Debian 13, accept only SSH keys, and can only be
 reached through Proxmox.
 
+[Ansible](ansible/site.yml) then gives each one all updates and daily security
+updates, SSH without passwords or root, a firewall, and Docker. Docker normally
+opens its ports to everybody, past the firewall. Here the firewall checks those
+too, and the test proves it. Ansible takes the list of servers from Terraform.
+
 Terraform has its own Proxmox login with limited rights, not root
 ([`create-token.sh`](scripts/create-token.sh)). Its state is thrown away with
 the test machine. A permanent setup would need shared, locked state.
@@ -49,7 +54,8 @@ free runners for public repositories have both.
 ## Development
 
 ```bash
-make init    # install the git hooks, needs pre-commit and Terraform
+pip install -r requirements.txt
+make init    # install the git hooks, needs Terraform
 make check   # run the quick checks
 ```
 
