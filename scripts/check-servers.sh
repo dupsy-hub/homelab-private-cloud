@@ -17,7 +17,11 @@ while read -r name address; do
     sleep 2
   done
   echo "Logged in after another $((SECONDS - start)) seconds"
-  on_server "$address" cloud-init status --wait
+  # 0 is done, 2 is done with warnings, which are shown here. 1 is an error.
+  result=0
+  on_server "$address" cloud-init status --wait --long || result=$?
+  ((result == 0 || result == 2)) || { echo "cloud-init failed." >&2; exit 1; }
+  on_server "$address" 'systemd-analyze; systemd-analyze blame | head -n 6'
   [ "$(on_server "$address" hostname)" = "$name" ]
   on_server "$address" curl -fsS -m 30 -o /dev/null https://deb.debian.org
   on_server "$address" free -h
