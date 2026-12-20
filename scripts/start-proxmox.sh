@@ -48,6 +48,28 @@ qemu-img create -q -f qcow2 -F qcow2 -b "$image" work/disk.qcow2 40G
 
 step "Start the VM"
 ssh-keygen -q -t ed25519 -N '' -f work/id
+# Everything here is new every time, so there are no known host keys to compare
+# with. The servers inside Proxmox are reached through it.
+cat >work/ssh_config <<CONFIG
+Host proxmox
+  HostName 127.0.0.1
+  Port 2222
+  User root
+
+Host 10.10.10.*
+  User debian
+  ProxyCommand ssh -F $PWD/work/ssh_config -W %h:%p proxmox
+
+Host *
+  IdentityFile $PWD/work/id
+  IdentitiesOnly yes
+  BatchMode yes
+  ConnectTimeout 5
+  ServerAliveInterval 15
+  LogLevel ERROR
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+CONFIG
 cat >work/user-data <<USERDATA
 #cloud-config
 hostname: pve

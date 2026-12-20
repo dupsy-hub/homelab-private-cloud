@@ -10,3 +10,7 @@ init: ## Install the git hooks (needs pre-commit)
 
 check: ## Run the quick checks
 	pre-commit run --all-files
+	terraform -chdir=terraform fmt -check -recursive
+	terraform -chdir=terraform init -input=false -backend=false >/dev/null
+	terraform -chdir=terraform validate
+	terraform -chdir=terraform test
