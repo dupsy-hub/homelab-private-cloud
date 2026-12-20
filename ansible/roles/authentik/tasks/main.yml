@@ -11,6 +11,12 @@
     mode: "0600"
   diff: false
 
+- name: Download Authentik
+  ansible.builtin.command:
+    cmd: docker compose pull --quiet --policy missing
+    chdir: /opt/authentik
+  changed_when: false
+
 # The first start creates the database, which takes a few minutes.
 - name: Start Authentik and wait until it is ready
   ansible.builtin.command:

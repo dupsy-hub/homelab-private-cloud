@@ -59,6 +59,46 @@ jobs:
       - name: Check the login system
         run: scripts/check-login.sh
 
+      - name: Show Authentik's log if something failed
+        if: failure()
+        run: |
+          ssh -F work/ssh_config 10.10.10.10 '
+            uptime; free -m; sudo docker stats --no-stream
+            cd / && sudo docker compose -f /opt/authentik/compose.yml ps --all
+            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null
+
       - name: Show the console if something failed
         if: failure()
         run: grep -vE 'cloud-init|audit|systemd-ssh-generator' work/console.log | tail -n 60
+
+  # Temporary: the same setup without Proxmox, to compare the speed.
+  authentik-direct:
+    name: authentik-direct
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install Ansible
+        run: pip install --quiet "$(grep '^ansible-core' requirements.txt)"
+
+      - name: Start Authentik and Caddy
+        run: |
+          mkdir -p work && scripts/create-secrets.sh
+          cd ansible
+          printf -- '- hosts: all\n  become: true\n  roles: [authentik, https]\n' >direct.yml
+          ansible-playbook -i identity, -c local direct.yml \
+            -e @../work/secrets/passwords.yml -e "secrets_dir=$PWD/../work/secrets"
+
+      - name: Show how it went
+        if: always()
+        run: |
+          sudo docker stats --no-stream
+          sudo docker compose -f /opt/authentik/compose.yml ps --all
+          curl -sS -m 20 -o /dev/null -w 'HTTPS: %{http_code}\n' --cacert work/secrets/ca.crt \
+            --resolve auth.home.arpa:443:127.0.0.1 https://auth.home.arpa/-/health/ready/ || true
+          sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150
