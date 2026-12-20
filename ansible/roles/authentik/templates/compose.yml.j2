@@ -10,7 +10,7 @@ x-authentik: &authentik
     interval: 10s
     timeout: 30s
     retries: 3
-    start_period: 600s # the first start creates the database, which can be slow
+    start_period: 1200s # the first start creates the database, which can be slow
   depends_on:
     postgresql:
       condition: service_healthy

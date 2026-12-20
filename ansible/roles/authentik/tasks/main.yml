@@ -28,7 +28,7 @@
 # The first start creates the database, which takes a few minutes.
 - name: Start Authentik and wait until it is ready
   ansible.builtin.command:
-    cmd: docker compose up --detach --wait --wait-timeout 900
+    cmd: docker compose up --detach --wait --wait-timeout 1300
     chdir: /opt/authentik
   register: authentik_up
   changed_when: authentik_up.stderr is search('Created|Recreated|Started')
