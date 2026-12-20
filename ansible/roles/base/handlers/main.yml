@@ -1,0 +1,10 @@
+- name: Reload SSH
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+
+# Reload, never restart: stopping the firewall also deletes Docker's rules.
+- name: Reload the firewall
+  ansible.builtin.service:
+    name: nftables
+    state: reloaded

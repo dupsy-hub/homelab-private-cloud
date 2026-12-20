@@ -14,3 +14,4 @@ check: ## Run the quick checks
 	terraform -chdir=terraform init -input=false -backend=false >/dev/null
 	terraform -chdir=terraform validate
 	terraform -chdir=terraform test
+	cd ansible && ansible-lint --offline

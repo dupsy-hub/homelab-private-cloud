@@ -1,0 +1,38 @@
+- name: Install all updates
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    lock_timeout: 300
+
+- name: Install the basic tools
+  ansible.builtin.apt:
+    name: [nftables, unattended-upgrades]
+    lock_timeout: 300
+
+- name: Install security updates every day
+  ansible.builtin.copy:
+    src: 20auto-upgrades
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+
+- name: Allow SSH with keys only, and never as root
+  ansible.builtin.copy:
+    src: 10-hardening.conf
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+- name: Write the firewall rules
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0755"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload the firewall
+
+- name: Start the firewall, now and after every restart
+  ansible.builtin.service:
+    name: nftables
+    state: started
+    enabled: true

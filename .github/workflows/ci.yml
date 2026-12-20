@@ -34,7 +34,7 @@ jobs:
 
       - name: Run every check
         run: |
-          pip install "pre-commit==4.5.1"
+          pip install -r requirements.txt
           make check
 
       - name: Scan the history for secrets

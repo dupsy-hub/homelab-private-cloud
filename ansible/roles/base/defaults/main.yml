@@ -1,0 +1,5 @@
+# Only this address may open SSH connections: Proxmox.
+base_ssh_from: 10.10.10.1
+
+# TCP ports everybody may use. Also applies to ports published by Docker.
+base_open_ports: []
