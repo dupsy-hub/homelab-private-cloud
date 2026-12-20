@@ -1,0 +1,12 @@
+# Secrets and Terraform state: never commit these
+*.key
+*.pem
+.env
+*.tfstate*
+.terraform/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
