@@ -4,6 +4,14 @@
     state: directory
     mode: "0700"
 
+- name: Create the folder for Authentik's files, owned by its user
+  ansible.builtin.file:
+    path: /opt/authentik/data
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0700"
+
 - name: Write the settings, which contain passwords
   ansible.builtin.template:
     src: compose.yml.j2
