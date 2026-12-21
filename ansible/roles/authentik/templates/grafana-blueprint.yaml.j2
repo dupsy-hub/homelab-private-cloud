@@ -25,6 +25,9 @@ entries:
       name: Grafana
     attrs:
       client_type: confidential
+      # Empty by default, which allows no login at all. The admin page fills it
+      # in; a blueprint must list it.
+      grant_types: [authorization_code, refresh_token]
       client_id: grafana
       client_secret: "{{ grafana_client_secret }}"
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
