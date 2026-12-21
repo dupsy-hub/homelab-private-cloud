@@ -24,20 +24,21 @@ web() {
 }
 
 # Answers one step of an Authentik flow, the way its login page does, until
-# the flow sends the browser on. Prints where to.
+# the flow sends the browser on. Prints where to. After each answer, Authentik
+# redirects to the next step, so the requests follow redirects (-L).
 run_flow() {
   local slug=$1 query=$2 user=$3 password=$4 api answer component tried_password=
   api="$auth/api/v3/flows/executor/$slug/?query=$(jq -rn --arg q "$query" '$q|@uri')"
-  answer=$(web "$api")
+  answer=$(web -L "$api")
   for _ in 1 2 3 4 5; do
     component=$(jq -r .component <<<"$answer")
     case $component in
       ak-stage-identification)
-        answer=$(jq -n --arg u "$user" '{uid_field: $u}' | web -H 'Content-Type: application/json' -d @- "$api") ;;
+        answer=$(jq -n --arg u "$user" '{uid_field: $u}' | web -L -H 'Content-Type: application/json' -d @- "$api") ;;
       ak-stage-password)
         [ -z "$tried_password" ] || { echo "refused"; return; }
         tried_password=1
-        answer=$(jq -n --arg p "$password" '{password: $p}' | web -H 'Content-Type: application/json' -d @- "$api") ;;
+        answer=$(jq -n --arg p "$password" '{password: $p}' | web -L -H 'Content-Type: application/json' -d @- "$api") ;;
       xak-flow-redirect)
         jq -r .to <<<"$answer"; return ;;
       *) echo "unexpected: $answer" >&2; echo "error"; return ;;
