@@ -26,7 +26,7 @@ for id in "$@"; do
   pct exec "$id" -- bash -euc '
     export DEBIAN_FRONTEND=noninteractive
     # The smallest set to be managed: sudo, Python for Ansible, and curl.
-    if ! command -v sudo python3 curl >/dev/null; then
+    if ! dpkg -s sudo python3 curl ca-certificates >/dev/null 2>&1; then
       apt-get update -qq
       apt-get install -y -qq --no-install-recommends sudo python3 curl ca-certificates >/dev/null
     fi
