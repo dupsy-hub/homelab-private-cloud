@@ -1,0 +1,34 @@
+- name: Create the folder
+  ansible.builtin.file:
+    path: /opt/grafana
+    state: directory
+    mode: "0700"
+
+# So that Grafana trusts the certificate of the login system.
+- name: Copy our certificate authority
+  ansible.builtin.copy:
+    src: "{{ secrets_dir }}/ca.crt"
+    dest: /opt/grafana/ca.crt
+    mode: "0644"
+
+- name: Write the settings, which contain a password
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/grafana/compose.yml
+    mode: "0600"
+  diff: false
+
+- name: Start Grafana
+  ansible.builtin.command:
+    cmd: docker compose up --detach --wait --wait-timeout 600
+    chdir: /opt/grafana
+  register: grafana_up
+  changed_when: grafana_up.stderr is search('Created|Recreated|Started')
+
+- name: Wait until Grafana is ready
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3000/api/health
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 60
+  delay: 5

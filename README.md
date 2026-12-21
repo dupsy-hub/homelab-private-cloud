@@ -7,8 +7,8 @@ There is no permanent server. GitHub Actions installs a real Proxmox on a
 temporary machine, tests the project on it, and throws it away.
 
 > Status: in progress. In the test, Terraform creates the servers on Proxmox and
-> Ansible sets them up and installs Authentik, the login system. Grafana and
-> Proxmox will use it next.
+> Ansible sets them up, and installs Authentik and Grafana, which logs in
+> through Authentik. Proxmox will use the same login next.
 
 ## Roadmap
 
@@ -16,7 +16,7 @@ temporary machine, tests the project on it, and throws it away.
 - [x] Virtual machines created with Terraform
 - [x] Servers set up with Ansible
 - [x] Authentik, the login system
-- [ ] Grafana using the Authentik login
+- [x] Grafana using the Authentik login
 - [ ] Proxmox using the same login
 
 ## How the test works
@@ -49,8 +49,15 @@ too, and the test proves it. Ansible takes the list of servers from Terraform.
 `identity` also gets [Authentik](ansible/roles/authentik), behind
 [Caddy](ansible/roles/https) for HTTPS. The passwords and certificates are new
 in every test ([`create-secrets.sh`](scripts/create-secrets.sh)) and never in
-Git. The test logs in as the administrator, and checks that a wrong password is
-refused.
+Git.
+`apps` gets [Grafana](ansible/roles/grafana), which has no passwords of its own.
+Everybody logs in through Authentik, and the role in Grafana comes from
+Authentik: its administrators are Grafana admins, and the `demo` user is an
+editor ([`grafana-blueprint.yaml.j2`](ansible/roles/authentik/templates/grafana-blueprint.yaml.j2)).
+
+The test opens Grafana the way a browser does, is sent to Authentik, logs in,
+and checks the role it gets back. It also checks that a wrong password is
+refused, and that nothing is open without logging in.
 
 Terraform has its own Proxmox login with limited rights, not root
 ([`create-token.sh`](scripts/create-token.sh)). Its state is thrown away with

@@ -59,13 +59,16 @@ jobs:
       - name: Check the login system
         run: scripts/check-login.sh
 
-      - name: Show Authentik's log if something failed
+      - name: Show the logs of Authentik and Grafana if something failed
         if: failure()
         run: |
           ssh -F work/ssh_config 10.10.10.10 '
             uptime; free -m; sudo docker stats --no-stream
             cd / && sudo docker compose -f /opt/authentik/compose.yml ps --all
-            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null
+            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null || true
+          ssh -F work/ssh_config 10.10.10.11 '
+            cd / && sudo docker compose -f /opt/grafana/compose.yml ps --all
+            sudo docker compose -f /opt/grafana/compose.yml logs --timestamps --tail 80' </dev/null || true
 
       - name: Show the console if something failed
         if: failure()

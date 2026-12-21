@@ -12,6 +12,24 @@
     group: "1000"
     mode: "0700"
 
+- name: Create the folder for setup files
+  ansible.builtin.file:
+    path: /opt/authentik/blueprints
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0700"
+
+# Authentik notices a changed file by itself.
+- name: Describe Grafana to Authentik
+  ansible.builtin.template:
+    src: grafana-blueprint.yaml.j2
+    dest: /opt/authentik/blueprints/grafana.yaml
+    owner: "1000"
+    group: "1000"
+    mode: "0600"
+  diff: false
+
 - name: Write the settings, which contain passwords
   ansible.builtin.template:
     src: compose.yml.j2
@@ -32,3 +50,14 @@
     chdir: /opt/authentik
   register: authentik_up
   changed_when: authentik_up.stderr is search('Created|Recreated|Started')
+
+- name: Wait until Authentik has set up Grafana
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9000/api/v3/core/applications/grafana/
+    headers:
+      Authorization: "Bearer {{ authentik_admin_token }}"
+  register: authentik_grafana
+  until: authentik_grafana.status == 200
+  retries: 60
+  delay: 10
+  no_log: true
