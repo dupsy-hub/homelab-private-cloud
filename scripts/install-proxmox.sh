@@ -41,8 +41,8 @@ SOURCE
     uname -r | grep -q pve || { echo "The Proxmox kernel did not start." >&2; exit 1; }
     echo "postfix postfix/main_mailer_type select Local only" | debconf-set-selections
     install proxmox-ve postfix open-iscsi chrony
-    # Allow disks of virtual machines on the only disk there is.
-    pvesm set local --content images,import,iso,snippets,vztmpl,backup
+    # Allow disks of virtual machines and containers on the only disk there is.
+    pvesm set local --content images,rootdir,import,iso,snippets,vztmpl,backup
     pveversion
     ;;
   *)

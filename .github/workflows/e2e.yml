@@ -46,8 +46,8 @@ jobs:
           (umask 077 && scripts/on-proxmox.sh scripts/create-token.sh >work/token)
           scripts/terraform.sh init -input=false
           scripts/terraform.sh apply -input=false -auto-approve
-          scripts/on-proxmox.sh scripts/prepare-servers.sh "$(base64 -w0 work/id.pub)" \
-            $(scripts/terraform.sh output -json ids | jq -r '.[]')
+          mapfile -t ids < <(scripts/terraform.sh output -json ids | jq -r '.[]')
+          scripts/on-proxmox.sh scripts/prepare-servers.sh "$(base64 -w0 work/id.pub)" "${ids[@]}"
 
       - name: Check the servers
         run: scripts/check-servers.sh
