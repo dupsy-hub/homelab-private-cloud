@@ -36,6 +36,11 @@ for id in "$@"; do
     chown debian:debian /home/debian/.ssh/authorized_keys
     echo "debian ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/debian
     chmod 440 /etc/sudoers.d/debian
-    systemctl enable --now ssh >/dev/null 2>&1
+    # Proxmox starts SSH through systemd (ssh.socket), which holds port 22. SSH
+    # then cannot reload its settings, because it cannot take the port itself.
+    # So SSH holds the port, as on a normal server.
+    systemctl disable --now ssh.socket >/dev/null 2>&1 || true
+    systemctl enable ssh.service >/dev/null 2>&1
+    systemctl restart ssh.service
   ' prepare "$key"
 done
