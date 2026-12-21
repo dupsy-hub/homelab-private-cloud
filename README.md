@@ -13,7 +13,7 @@ temporary machine, tests the project on it, and throws it away.
 ## Roadmap
 
 - [x] Proxmox running inside a GitHub Actions job
-- [x] Virtual machines created with Terraform
+- [x] Servers created with Terraform, as LXC containers
 - [x] Servers set up with Ansible
 - [x] Authentik, the login system
 - [x] Grafana using the Authentik login
@@ -25,8 +25,8 @@ temporary machine, tests the project on it, and throws it away.
 GitHub's temporary machine
  └─ Proxmox, in a virtual machine      start-proxmox.sh, install-proxmox.sh
      └─ private network 10.10.10.0/24  setup-network.sh
-         ├─ identity  10.10.10.10      terraform/
-         └─ apps      10.10.10.11
+         ├─ identity  10.10.10.10      terraform/, prepare-servers.sh
+         └─ apps      10.10.10.11      (LXC containers)
 ```
 
 The test ([`e2e.yml`](.github/workflows/e2e.yml)) follows the official steps to
@@ -40,6 +40,14 @@ Files that are downloaded are checked against a known checksum.
 They are listed in [`terraform/variables.tf`](terraform/variables.tf). To add
 one, add a line there. They run Debian 13, accept only SSH keys, and can only be
 reached through Proxmox.
+
+They are unprivileged LXC containers, not virtual machines. The first version
+used virtual machines, but GitHub's machines differ: on about half of them a
+virtual machine inside Proxmox, itself a virtual machine, ran Authentik too
+slowly to start within 20 minutes. Containers share Proxmox's kernel, so they
+add no layer and run at nearly full speed. Docker runs inside them with
+Proxmox's `nesting` option. [`prepare-servers.sh`](scripts/prepare-servers.sh)
+does the first-start work that cloud-init does for a virtual machine.
 
 [Ansible](ansible/site.yml) then gives each one all updates and daily security
 updates, SSH without passwords or root, a firewall, and Docker. Docker normally

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the servers Terraform made: each one can be logged in to, has the
+# Checks the servers (containers) Terraform made: each one can be logged in to, has the
 # right name and reaches the internet. Then checks that Terraform is finished.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,19 +13,14 @@ while read -r name address; do
   echo "==> $name ($address)"
   start=$SECONDS
   until on_server "$address" true 2>/dev/null; do
-    if ((SECONDS - start >= 300)); then
-      echo "No login after 300 seconds. What Proxmox is busy with:" >&2
-      ssh -F work/ssh_config proxmox 'qm list; top -b -n 1 | head -n 15' </dev/null >&2 || true
+    if ((SECONDS - start >= 120)); then
+      echo "No login after 120 seconds. What Proxmox shows:" >&2
+      ssh -F work/ssh_config proxmox 'pct list; top -b -n 1 | head -n 15' </dev/null >&2 || true
       exit 1
     fi
     sleep 2
   done
   echo "Logged in after another $((SECONDS - start)) seconds"
-  # 0 is done, 2 is done with warnings, which are shown here. 1 is an error.
-  result=0
-  on_server "$address" cloud-init status --wait --long || result=$?
-  ((result == 0 || result == 2)) || { echo "cloud-init failed." >&2; exit 1; }
-  on_server "$address" 'systemd-analyze; systemd-analyze blame | head -n 6'
   [ "$(on_server "$address" hostname)" = "$name" ]
   on_server "$address" curl -fsS -m 30 -o /dev/null https://deb.debian.org
   on_server "$address" free -h

@@ -1,5 +1,5 @@
 variable "servers" {
-  description = "The virtual machines to create. The key is the server's name."
+  description = "The servers (LXC containers) to create. The key is the server's name."
   type = map(object({
     id      = number
     address = string
@@ -22,11 +22,6 @@ variable "servers" {
   }
 }
 
-variable "ssh_public_key" {
-  description = "The key that may log in to the servers. There are no passwords."
-  type        = string
-}
-
 variable "node" {
   description = "The Proxmox server to use."
   type        = string
@@ -39,22 +34,8 @@ variable "datastore" {
   default     = "local"
 }
 
-variable "disk_cache" {
-  description = <<-EOT
-    How the servers' disks write. "none" is safe. "unsafe" is faster but loses
-    data if the host crashes, so only use it for servers that are thrown away.
-  EOT
-  type        = string
-  default     = "none"
-
-  validation {
-    condition     = contains(["none", "writethrough", "writeback", "directsync", "unsafe"], var.disk_cache)
-    error_message = "Use none, writethrough, writeback, directsync or unsafe."
-  }
-}
-
 variable "dns_servers" {
-  description = "DNS servers the virtual machines use."
+  description = "DNS servers the servers use."
   type        = list(string)
   default     = ["1.1.1.1", "9.9.9.9"]
 }
