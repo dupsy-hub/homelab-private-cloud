@@ -19,7 +19,7 @@ jobs:
   proxmox:
     name: proxmox
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -55,6 +55,17 @@ jobs:
 
       - name: Check the setup
         run: scripts/check-setup.sh
+
+      - name: Check the login system
+        run: scripts/check-login.sh
+
+      - name: Show Authentik's log if something failed
+        if: failure()
+        run: |
+          ssh -F work/ssh_config 10.10.10.10 '
+            uptime; free -m; sudo docker stats --no-stream
+            cd / && sudo docker compose -f /opt/authentik/compose.yml ps --all
+            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null
 
       - name: Show the console if something failed
         if: failure()

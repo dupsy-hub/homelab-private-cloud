@@ -1,0 +1,3 @@
+base_open_ports: [443]
+https_name: auth.home.arpa
+https_backend: 127.0.0.1:9000

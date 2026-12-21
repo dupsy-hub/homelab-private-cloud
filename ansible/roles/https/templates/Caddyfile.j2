@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://{{ https_name }} {
+	tls /etc/caddy/server.crt /etc/caddy/server.key
+	reverse_proxy {{ https_backend }}
+}
