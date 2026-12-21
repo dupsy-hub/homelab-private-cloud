@@ -25,6 +25,8 @@ while read -r name address; do
   [ "$(on_server "$address" hostname)" = "$name" ]
   on_server "$address" curl -fsS -m 30 -o /dev/null https://deb.debian.org
   on_server "$address" free -h
+  # GitHub's machines differ a lot in speed. This shows the disk's.
+  on_server "$address" 'dd if=/dev/zero of=/var/tmp/speed bs=1M count=256 conv=fsync 2>&1 | tail -n 1; rm /var/tmp/speed'
 done <<<"$servers"
 
 echo "==> Running Terraform again changes nothing"

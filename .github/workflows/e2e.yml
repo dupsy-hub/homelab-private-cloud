@@ -19,7 +19,7 @@ jobs:
   proxmox:
     name: proxmox
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -60,7 +60,7 @@ jobs:
         run: scripts/check-login.sh
 
       - name: Show the logs of Authentik and Grafana if something failed
-        if: failure()
+        if: failure() || cancelled()
         run: |
           ssh -F work/ssh_config 10.10.10.10 '
             uptime; free -m; sudo docker stats --no-stream
@@ -71,5 +71,5 @@ jobs:
             sudo docker compose -f /opt/grafana/compose.yml logs --timestamps --tail 80' </dev/null || true
 
       - name: Show the console if something failed
-        if: failure()
+        if: failure() || cancelled()
         run: grep -vE 'cloud-init|audit|systemd-ssh-generator' work/console.log | tail -n 60

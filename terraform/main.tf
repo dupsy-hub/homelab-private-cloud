@@ -38,6 +38,7 @@ resource "proxmox_virtual_environment_vm" "server" {
     import_from  = proxmox_download_file.debian.id
     size         = each.value.disk
     discard      = "on"
+    cache        = var.disk_cache
     iothread     = true
   }
 

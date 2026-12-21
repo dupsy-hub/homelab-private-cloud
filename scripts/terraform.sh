@@ -10,5 +10,8 @@ export PROXMOX_VE_ENDPOINT=https://127.0.0.1:8006/
 # Proxmox makes its own certificate, and this connection stays on this machine.
 export PROXMOX_VE_INSECURE=true
 export TF_IN_AUTOMATION=true
+# These servers are deleted after the test, so their disks may skip the safe,
+# slow way of writing.
+export TF_VAR_disk_cache=unsafe
 
 exec terraform -chdir=terraform "$@"

@@ -25,6 +25,7 @@ rebooted_since() { local now; now=$(boot_id) && [ -n "$now" ] && [ "$now" != "$1
 api_answers() { curl -ksf -o /dev/null https://127.0.0.1:8006/; }
 
 step "What this machine has"
+grep -m1 'model name' /proc/cpuinfo
 nproc
 free -h
 df -h . /mnt || true

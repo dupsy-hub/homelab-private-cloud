@@ -39,6 +39,20 @@ variable "datastore" {
   default     = "local"
 }
 
+variable "disk_cache" {
+  description = <<-EOT
+    How the servers' disks write. "none" is safe. "unsafe" is faster but loses
+    data if the host crashes, so only use it for servers that are thrown away.
+  EOT
+  type        = string
+  default     = "none"
+
+  validation {
+    condition     = contains(["none", "writethrough", "writeback", "directsync", "unsafe"], var.disk_cache)
+    error_message = "Use none, writethrough, writeback, directsync or unsafe."
+  }
+}
+
 variable "dns_servers" {
   description = "DNS servers the virtual machines use."
   type        = list(string)
