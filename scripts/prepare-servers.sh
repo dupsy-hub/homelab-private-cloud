@@ -25,7 +25,11 @@ for id in "$@"; do
   # shellcheck disable=SC2016 # this runs inside the container, which expands it
   pct exec "$id" -- bash -euc '
     export DEBIAN_FRONTEND=noninteractive
-    command -v sudo >/dev/null || { apt-get update -qq; apt-get install -y -qq sudo >/dev/null; }
+    # The smallest set to be managed: sudo, Python for Ansible, and curl.
+    if ! command -v sudo python3 curl >/dev/null; then
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends sudo python3 curl ca-certificates >/dev/null
+    fi
     id debian >/dev/null 2>&1 || useradd --create-home --shell /bin/bash debian
     install -d -m 700 -o debian -g debian /home/debian/.ssh
     printf "%s\n" "$1" >/home/debian/.ssh/authorized_keys
