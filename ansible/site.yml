@@ -12,3 +12,10 @@
   roles:
     - authentik
     - https
+
+- name: Set up Grafana, which uses the login system
+  hosts: apps
+  become: true
+  roles:
+    - grafana
+    - https

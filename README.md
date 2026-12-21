@@ -7,16 +7,16 @@ There is no permanent server. GitHub Actions installs a real Proxmox on a
 temporary machine, tests the project on it, and throws it away.
 
 > Status: in progress. In the test, Terraform creates the servers on Proxmox and
-> Ansible sets them up and installs Authentik, the login system. Grafana and
-> Proxmox will use it next.
+> Ansible sets them up, and installs Authentik and Grafana, which logs in
+> through Authentik. Proxmox will use the same login next.
 
 ## Roadmap
 
 - [x] Proxmox running inside a GitHub Actions job
-- [x] Virtual machines created with Terraform
+- [x] Servers created with Terraform, as LXC containers
 - [x] Servers set up with Ansible
 - [x] Authentik, the login system
-- [ ] Grafana using the Authentik login
+- [x] Grafana using the Authentik login
 - [ ] Proxmox using the same login
 
 ## How the test works
@@ -25,8 +25,8 @@ temporary machine, tests the project on it, and throws it away.
 GitHub's temporary machine
  └─ Proxmox, in a virtual machine      start-proxmox.sh, install-proxmox.sh
      └─ private network 10.10.10.0/24  setup-network.sh
-         ├─ identity  10.10.10.10      terraform/
-         └─ apps      10.10.10.11
+         ├─ identity  10.10.10.10      terraform/, prepare-servers.sh
+         └─ apps      10.10.10.11      (LXC containers)
 ```
 
 The test ([`e2e.yml`](.github/workflows/e2e.yml)) follows the official steps to
@@ -41,6 +41,14 @@ They are listed in [`terraform/variables.tf`](terraform/variables.tf). To add
 one, add a line there. They run Debian 13, accept only SSH keys, and can only be
 reached through Proxmox.
 
+They are unprivileged LXC containers, not virtual machines. The first version
+used virtual machines, but GitHub's machines differ: on about half of them a
+virtual machine inside Proxmox, itself a virtual machine, ran Authentik too
+slowly to start within 20 minutes. Containers share Proxmox's kernel, so they
+add no layer and run at nearly full speed. Docker runs inside them with
+Proxmox's `nesting` option. [`prepare-servers.sh`](scripts/prepare-servers.sh)
+does the first-start work that cloud-init does for a virtual machine.
+
 [Ansible](ansible/site.yml) then gives each one all updates and daily security
 updates, SSH without passwords or root, a firewall, and Docker. Docker normally
 opens its ports to everybody, past the firewall. Here the firewall checks those
@@ -49,8 +57,15 @@ too, and the test proves it. Ansible takes the list of servers from Terraform.
 `identity` also gets [Authentik](ansible/roles/authentik), behind
 [Caddy](ansible/roles/https) for HTTPS. The passwords and certificates are new
 in every test ([`create-secrets.sh`](scripts/create-secrets.sh)) and never in
-Git. The test logs in as the administrator, and checks that a wrong password is
-refused.
+Git.
+`apps` gets [Grafana](ansible/roles/grafana), which has no passwords of its own.
+Everybody logs in through Authentik, and the role in Grafana comes from
+Authentik: its administrators are Grafana admins, and the `demo` user is an
+editor ([`grafana-blueprint.yaml.j2`](ansible/roles/authentik/templates/grafana-blueprint.yaml.j2)).
+
+The test opens Grafana the way a browser does, is sent to Authentik, logs in,
+and checks the role it gets back. It also checks that a wrong password is
+refused, and that nothing is open without logging in.
 
 Terraform has its own Proxmox login with limited rights, not root
 ([`create-token.sh`](scripts/create-token.sh)). Its state is thrown away with

@@ -1,15 +1,11 @@
 # Quick tests with a pretend Proxmox. The real one is tested in e2e.yml.
 mock_provider "proxmox" {}
 
-variables {
-  ssh_public_key = "ssh-ed25519 AAAA test"
-}
-
 run "creates_both_servers" {
   command = plan
 
   assert {
-    condition     = toset(keys(proxmox_virtual_environment_vm.server)) == toset(["identity", "apps"])
+    condition     = toset(keys(proxmox_virtual_environment_container.server)) == toset(["identity", "apps"])
     error_message = "Expected the servers identity and apps."
   }
   assert {

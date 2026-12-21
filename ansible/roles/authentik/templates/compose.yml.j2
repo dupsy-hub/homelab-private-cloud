@@ -54,6 +54,9 @@ services:
   worker:
     <<: *authentik
     command: worker
+    volumes:
+      - ./data:/data
+      - ./blueprints:/blueprints/custom:ro
 
 volumes:
   database:

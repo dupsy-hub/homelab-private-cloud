@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+# Grafana has no passwords of its own: everybody logs in through Authentik.
+services:
+  grafana:
+    image: docker.io/grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000 # only Caddy, on this server, can reach it
+    extra_hosts:
+      - "{{ auth_name }}:{{ hostvars['identity'].ansible_host }}"
+    environment:
+      GF_SERVER_ROOT_URL: https://{{ grafana_name }}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_OAUTH_AUTO_LOGIN: "true"
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://{{ auth_name }}/application/o/grafana/end-session/
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Authentik
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: "{{ grafana_client_secret }}"
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email entitlements
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://{{ auth_name }}/application/o/authorize/
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://{{ auth_name }}/application/o/token/
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://{{ auth_name }}/application/o/userinfo/
+      GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /etc/grafana/ca.crt
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: >-
+        contains(entitlements[*], 'Grafana Admins') && 'Admin'
+        || contains(entitlements[*], 'Grafana Editors') && 'Editor' || 'Viewer'
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - data:/var/lib/grafana
+      - ./ca.crt:/etc/grafana/ca.crt:ro
+
+volumes:
+  data:

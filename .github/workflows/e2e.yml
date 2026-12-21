@@ -19,7 +19,7 @@ jobs:
   proxmox:
     name: proxmox
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -46,6 +46,8 @@ jobs:
           (umask 077 && scripts/on-proxmox.sh scripts/create-token.sh >work/token)
           scripts/terraform.sh init -input=false
           scripts/terraform.sh apply -input=false -auto-approve
+          mapfile -t ids < <(scripts/terraform.sh output -json ids | jq -r '.[]')
+          scripts/on-proxmox.sh scripts/prepare-servers.sh "$(base64 -w0 work/id.pub)" "${ids[@]}"
 
       - name: Check the servers
         run: scripts/check-servers.sh
@@ -59,14 +61,22 @@ jobs:
       - name: Check the login system
         run: scripts/check-login.sh
 
-      - name: Show Authentik's log if something failed
-        if: failure()
+      - name: Show the logs of Authentik and Grafana if something failed
+        if: failure() || cancelled()
         run: |
+          for address in 10.10.10.10 10.10.10.11; do
+            ssh -F work/ssh_config "$address" '
+              sudo systemctl status ssh --no-pager --lines 0 || true
+              sudo journalctl --unit ssh --lines 25 --no-pager' </dev/null || true
+          done
           ssh -F work/ssh_config 10.10.10.10 '
             uptime; free -m; sudo docker stats --no-stream
             cd / && sudo docker compose -f /opt/authentik/compose.yml ps --all
-            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null
+            sudo docker compose -f /opt/authentik/compose.yml logs --timestamps --tail 150' </dev/null || true
+          ssh -F work/ssh_config 10.10.10.11 '
+            cd / && sudo docker compose -f /opt/grafana/compose.yml ps --all
+            sudo docker compose -f /opt/grafana/compose.yml logs --timestamps --tail 80' </dev/null || true
 
       - name: Show the console if something failed
-        if: failure()
+        if: failure() || cancelled()
         run: grep -vE 'cloud-init|audit|systemd-ssh-generator' work/console.log | tail -n 60
