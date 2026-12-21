@@ -30,7 +30,9 @@ nproc
 free -h
 df -h . /mnt || true
 ls -l /dev/kvm
-cat /sys/module/kvm_*/parameters/nested
+# Machines differ in how well they run VMs inside VMs. This shows how.
+virt_settings() { grep -H . /sys/module/kvm_intel/parameters/{nested,ept,enable_shadow_vmcs,unrestricted_guest} 2>/dev/null || true; }
+virt_settings
 
 step "Tools, and the Debian image"
 # The device exists, but by default this user may not open it.
@@ -99,3 +101,4 @@ scripts/on-proxmox.sh scripts/install-proxmox.sh packages
 step "Wait for its web page"
 retry 120 api_answers
 step "Proxmox is running"
+scripts/on-proxmox.sh <(declare -f virt_settings; echo 'ls -l /dev/kvm; virt_settings')

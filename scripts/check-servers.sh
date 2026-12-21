@@ -13,7 +13,11 @@ while read -r name address; do
   echo "==> $name ($address)"
   start=$SECONDS
   until on_server "$address" true 2>/dev/null; do
-    ((SECONDS - start < 300)) || { echo "No login after 300 seconds." >&2; exit 1; }
+    if ((SECONDS - start >= 300)); then
+      echo "No login after 300 seconds. What Proxmox is busy with:" >&2
+      ssh -F work/ssh_config proxmox 'qm list; top -b -n 1 | head -n 15' </dev/null >&2 || true
+      exit 1
+    fi
     sleep 2
   done
   echo "Logged in after another $((SECONDS - start)) seconds"
