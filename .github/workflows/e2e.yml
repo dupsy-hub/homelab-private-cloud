@@ -64,6 +64,11 @@ jobs:
       - name: Show the logs of Authentik and Grafana if something failed
         if: failure() || cancelled()
         run: |
+          for address in 10.10.10.10 10.10.10.11; do
+            ssh -F work/ssh_config "$address" '
+              sudo systemctl status ssh --no-pager --lines 0 || true
+              sudo journalctl --unit ssh --lines 25 --no-pager' </dev/null || true
+          done
           ssh -F work/ssh_config 10.10.10.10 '
             uptime; free -m; sudo docker stats --no-stream
             cd / && sudo docker compose -f /opt/authentik/compose.yml ps --all
