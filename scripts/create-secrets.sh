@@ -9,7 +9,7 @@ umask 077
 new=$(mktemp -d work/secrets.XXXXXX)
 
 for name in authentik_secret_key authentik_database_password authentik_admin_password authentik_admin_token \
-  authentik_demo_password grafana_client_secret; do
+  authentik_demo_password grafana_client_secret proxmox_client_secret; do
   echo "$name: $(openssl rand -hex 32)"
 done >"$new/passwords.yml"
 
