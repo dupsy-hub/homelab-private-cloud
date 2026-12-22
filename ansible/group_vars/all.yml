@@ -1,3 +1,5 @@
 # The names everybody uses, and where they are.
 auth_name: auth.home.arpa
 grafana_name: grafana.home.arpa
+# The address of Proxmox's web page, as a browser sees it.
+proxmox_url: https://pve.home.arpa:8006

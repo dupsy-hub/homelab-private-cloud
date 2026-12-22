@@ -58,6 +58,11 @@ jobs:
       - name: Check the setup
         run: scripts/check-setup.sh
 
+      - name: Let Proxmox use the Authentik login
+        run: |
+          scripts/on-proxmox.sh scripts/setup-proxmox-login.sh "$(base64 -w0 work/secrets/ca.crt)" \
+            "$(sed -n 's/^proxmox_client_secret: //p' work/secrets/passwords.yml)"
+
       - name: Check the login system
         run: scripts/check-login.sh
 

@@ -7,8 +7,8 @@ There is no permanent server. GitHub Actions installs a real Proxmox on a
 temporary machine, tests the project on it, and throws it away.
 
 > Status: in progress. In the test, Terraform creates the servers on Proxmox and
-> Ansible sets them up, and installs Authentik and Grafana, which logs in
-> through Authentik. Proxmox will use the same login next.
+> Ansible sets them up, and installs Authentik. Grafana and Proxmox
+> itself log in through Authentik.
 
 ## Roadmap
 
@@ -17,7 +17,7 @@ temporary machine, tests the project on it, and throws it away.
 - [x] Servers set up with Ansible
 - [x] Authentik, the login system
 - [x] Grafana using the Authentik login
-- [ ] Proxmox using the same login
+- [x] Proxmox using the same login
 
 ## How the test works
 
@@ -66,6 +66,12 @@ editor ([`grafana-blueprint.yaml.j2`](ansible/roles/authentik/templates/grafana-
 The test opens Grafana the way a browser does, is sent to Authentik, logs in,
 and checks the role it gets back. It also checks that a wrong password is
 refused, and that nothing is open without logging in.
+
+Proxmox itself logs in through Authentik too, as a second login method next to
+its own ([`setup-proxmox-login.sh`](scripts/setup-proxmox-login.sh)). Only
+Authentik's group `proxmox-admins` may use it, and its members are Proxmox
+administrators. The test logs in to Proxmox as `akadmin`, checks the rights it
+gets, and checks that `demo` is turned away by Authentik.
 
 Terraform has its own Proxmox login with limited rights, not root
 ([`create-token.sh`](scripts/create-token.sh)). Its state is thrown away with

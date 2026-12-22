@@ -41,29 +41,79 @@ run_flow() {
         answer=$(jq -n --arg p "$password" '{password: $p}' | web -L -H 'Content-Type: application/json' -d @- "$api") ;;
       xak-flow-redirect)
         jq -r .to <<<"$answer"; return ;;
+      ak-stage-access-denied)
+        echo "denied"; return ;;
       *) echo "unexpected: $answer" >&2; echo "error"; return ;;
     esac
   done
 }
 
-# Opens Grafana as a new visitor, and logs in on the way. Prints the Grafana
-# role it ends with, or "refused".
-grafana_log_in() {
-  local user=$1 password=$2 url=$grafana/login/generic_oauth headers location
+# Goes through a login the way a browser does: follows each redirect, and
+# answers Authentik's login steps. Stops at the first address that starts with
+# STOP, or where nothing redirects any more. Prints that address, or "refused"
+# (wrong password) or "denied" (not allowed to use the application).
+follow_login() {
+  local url=$1 stop=$2 user=$3 password=$4 headers location
   rm -f "$tmp/cookies"
   for _ in $(seq 20); do
-    headers=$(web -o /dev/null -D - "$url" | tr -d '\r')
+    if [ -n "$stop" ] && [[ $url == "$stop"* ]]; then break; fi
+    headers=$(web -o "$tmp/page" -D - "$url" | tr -d '\r')
     location=$(sed -n 's/^location: //Ip' <<<"$headers")
-    [ -n "$location" ] || break
+    if [ -z "$location" ]; then
+      # Authentik refuses an application with a normal page, not a redirect.
+      if [[ $url == "$auth"/* ]] && grep -q 'Request has been denied' "$tmp/page"; then
+        echo "denied"
+        return
+      fi
+      break
+    fi
     case $location in /*) location=$(sed -E 's#^(https://[^/]+).*#\1#' <<<"$url")$location ;; esac
     if [[ $location =~ ^$auth/if/flow/([^/]+)/\?(.*)$ ]]; then
       location=$(run_flow "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$user" "$password")
-      case $location in refused | error) echo "$location"; return ;; esac
+      case $location in refused | denied | error) echo "$location"; return ;; esac
       case $location in /*) location=$auth$location ;; esac
     fi
     url=$location
   done
+  echo "$url"
+}
+
+# Opens Grafana as a new visitor, and logs in on the way. Prints the Grafana
+# role it ends with, or why it could not log in.
+grafana_log_in() {
+  local result
+  result=$(follow_login "$grafana/login/generic_oauth" "" "$1" "$2")
+  case $result in refused | denied | error) echo "$result"; return ;; esac
   web -f "$grafana/api/user/orgs" | jq -r '.[0].role'
+}
+
+# Proxmox's API is reached directly on this machine, like Terraform does.
+proxmox=https://127.0.0.1:8006/api2/json
+proxmox_url=https://pve.home.arpa:8006
+pve() { curl -sS -m 60 -k "$@"; }
+
+# Logs in to Proxmox with Authentik, as its login page does. Prints whether the
+# user is a Proxmox administrator ("admin" or "no rights"), or why it could not
+# log in.
+proxmox_log_in() {
+  local start result code state answer ticket
+  start=$(pve -f -d realm=authentik --data-urlencode "redirect-url=$proxmox_url" \
+    "$proxmox/access/openid/auth-url" | jq -r .data)
+  result=$(follow_login "$start" "$proxmox_url" "$1" "$2")
+  case $result in refused | denied | error) echo "$result"; return ;; esac
+  # Authentik sends the browser back with a one-time code. Proxmox swaps it.
+  code=$(python3 -c 'import sys, urllib.parse as u; print(u.parse_qs(u.urlsplit(sys.argv[1]).query)["code"][0])' "$result")
+  state=$(python3 -c 'import sys, urllib.parse as u; print(u.parse_qs(u.urlsplit(sys.argv[1]).query)["state"][0])' "$result")
+  answer=$(pve -f --data-urlencode "code=$code" --data-urlencode "state=$state" \
+    --data-urlencode "redirect-url=$proxmox_url" "$proxmox/access/openid/login")
+  [ "$(jq -r .data.username <<<"$answer")" = "$1@authentik" ] || { echo "error"; return; }
+  ticket=$(jq -r .data.ticket <<<"$answer")
+  if pve -f -b "PVEAuthCookie=$ticket" "$proxmox/access/permissions" |
+    jq -e '.data["/"]["Sys.Modify"] == 1' >/dev/null; then
+    echo "admin"
+  else
+    echo "no rights"
+  fi
 }
 
 web -f -o /dev/null "$auth/-/health/ready/" || fail "Authentik does not answer"
@@ -87,4 +137,12 @@ echo "demo logs in to Grafana through Authentik, and is an Editor"
 role=$(grafana_log_in akadmin "$(secret authentik_admin_password)")
 [ "$role" = Admin ] || fail "akadmin should be an Admin in Grafana, but is: $role"
 echo "akadmin logs in to Grafana through Authentik, and is an Admin"
+
+result=$(proxmox_log_in akadmin "$(secret authentik_admin_password)")
+[ "$result" = admin ] || fail "akadmin should be a Proxmox administrator, but got: $result"
+echo "akadmin logs in to Proxmox through Authentik, and is an administrator"
+
+result=$(proxmox_log_in demo "$(secret authentik_demo_password)")
+[ "$result" = denied ] || fail "demo should not be let in to Proxmox, but got: $result"
+echo "demo is not let in to Proxmox: only proxmox-admins may use it"
 echo "==> All checks passed"
