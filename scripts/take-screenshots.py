@@ -33,7 +33,7 @@ def picture(page, name):
     except Exception:  # pylint: disable=broad-except
         pass  # some pages keep asking for updates; take the picture anyway
     page.wait_for_timeout(2000)  # let the pages finish drawing
-    page.screenshot(path=folder / f"{name}.png")
+    page.screenshot(path=folder / f"{name}.png", full_page=True)
     print(f"took {name}")
 
 
@@ -101,7 +101,7 @@ def admin_user(browser):
     picture(page, "07-proxmox-as-akadmin")
     page.get_by_text("(identity)").first.click(timeout=WAIT)
     close_subscription_notice(page)
-    picture(page, "08-proxmox-identity-container")
+    picture(page, "08-proxmox-both-containers")
     page.goto(f"{AUTH}/if/admin/#/core/applications")
     picture(page, "09-authentik-applications")
     page.goto(GRAFANA)  # already logged in to Authentik, so no questions
