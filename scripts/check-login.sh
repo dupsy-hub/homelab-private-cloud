@@ -61,7 +61,7 @@ follow_login() {
     location=$(sed -n 's/^location: //Ip' <<<"$headers")
     if [ -z "$location" ]; then
       # Authentik refuses an application with a normal page, not a redirect.
-      if [[ $url == "$auth"/* ]] && grep -q 'Access denied' "$tmp/page"; then
+      if [[ $url == "$auth"/* ]] && grep -q 'Request has been denied' "$tmp/page"; then
         echo "denied"
         return
       fi
