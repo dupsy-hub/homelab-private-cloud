@@ -57,9 +57,16 @@ follow_login() {
   rm -f "$tmp/cookies"
   for _ in $(seq 20); do
     if [ -n "$stop" ] && [[ $url == "$stop"* ]]; then break; fi
-    headers=$(web -o /dev/null -D - "$url" | tr -d '\r')
+    headers=$(web -o "$tmp/page" -D - "$url" | tr -d '\r')
     location=$(sed -n 's/^location: //Ip' <<<"$headers")
-    [ -n "$location" ] || break
+    if [ -z "$location" ]; then
+      # Authentik refuses an application with a normal page, not a redirect.
+      if [[ $url == "$auth"/* ]] && grep -q 'Access denied' "$tmp/page"; then
+        echo "denied"
+        return
+      fi
+      break
+    fi
     case $location in /*) location=$(sed -E 's#^(https://[^/]+).*#\1#' <<<"$url")$location ;; esac
     if [[ $location =~ ^$auth/if/flow/([^/]+)/\?(.*)$ ]]; then
       location=$(run_flow "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$user" "$password")
