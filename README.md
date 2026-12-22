@@ -6,18 +6,18 @@ sign-on.
 There is no permanent server. GitHub Actions installs a real Proxmox on a
 temporary machine, tests the project on it, and throws it away.
 
-> Status: in progress. In the test, Terraform creates the servers on Proxmox and
-> Ansible sets them up, and installs Authentik. Grafana and Proxmox
-> itself log in through Authentik.
+> Status: complete, [v1.0.0](CHANGELOG.md). In the test, Terraform creates the
+> servers on Proxmox, Ansible sets them up and installs Authentik, and Grafana
+> and Proxmox itself log in through Authentik.
 
-## Roadmap
+## What it does
 
-- [x] Proxmox running inside a GitHub Actions job
-- [x] Servers created with Terraform, as LXC containers
-- [x] Servers set up with Ansible
-- [x] Authentik, the login system
-- [x] Grafana using the Authentik login
-- [x] Proxmox using the same login
+- Proxmox running inside a GitHub Actions job
+- Servers created with Terraform, as LXC containers
+- Servers set up with Ansible
+- Authentik, the login system
+- Grafana using the Authentik login
+- Proxmox using the same login
 
 ## How the test works
 
@@ -95,6 +95,19 @@ your browser at it ([`live-demo.sh`](scripts/live-demo.sh)). It needs two
 repository secrets: `TS_AUTHKEY`, an ephemeral Tailscale auth key, and
 `DEMO_PASSWORD`, 16 to 64 letters and digits, which becomes the password of
 `akadmin` and `demo`.
+
+## Known limits
+
+- It is a test environment that lives for one run. Nothing is kept, so there
+  are no backups, no monitoring of the servers and no shared Terraform state.
+- One Proxmox node, so nothing is highly available.
+- The certificates come from a private authority made for each run. A real
+  setup would use a lasting authority or a public domain.
+- The passwords are made for each run and never leave the test machine, except
+  the one from `DEMO_PASSWORD` in a live look. A real setup would keep them in
+  a vault.
+- Docker runs inside LXC containers, which is fast but isolates less than
+  virtual machines. Proxmox recommends virtual machines for Docker.
 
 ## Development
 
