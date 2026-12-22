@@ -80,6 +80,22 @@ the test machine. A permanent setup would need shared, locked state.
 The machine needs hardware virtualization and about 16 GB of memory. GitHub's
 free runners for public repositories have both.
 
+## See it
+
+Every full test takes pictures of the logins with a browser that has no
+screen ([`take-screenshots.py`](scripts/take-screenshots.py)): Authentik's
+login page, Grafana as `demo` and as `akadmin`, Proxmox refusing `demo`, and
+Proxmox with its two containers as `akadmin`. They are kept with the run for
+30 days, under "screenshots".
+
+To click around yourself, start the e2e workflow by hand with "live" ticked.
+After the test, the machine joins your [Tailscale](https://tailscale.com)
+network and stays open for up to 90 minutes. The run's log says how to point
+your browser at it ([`live-demo.sh`](scripts/live-demo.sh)). It needs two
+repository secrets: `TS_AUTHKEY`, an ephemeral Tailscale auth key, and
+`DEMO_PASSWORD`, 16 to 64 letters and digits, which becomes the password of
+`akadmin` and `demo`.
+
 ## Development
 
 ```bash
