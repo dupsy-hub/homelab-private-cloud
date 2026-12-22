@@ -38,13 +38,19 @@ def picture(page, name):
 
 
 def authentik_log_in(page, user, password, picture_name=None):
-    """Fills in Authentik's two login steps: user name, then password."""
-    page.locator('input[name="uidField"]').fill(user, timeout=WAIT)
+    """Fills in Authentik's two login steps: user name, then password.
+
+    The first step also holds a hidden password box for password managers, so
+    each box is looked for inside its own step.
+    """
+    step = page.locator("ak-stage-identification")
+    step.locator('input[name="uidField"]').fill(user, timeout=WAIT)
     if picture_name:
         picture(page, picture_name)
-    page.locator('input[name="uidField"]').press("Enter")
-    page.locator('input[name="password"]').fill(password, timeout=WAIT)
-    page.locator('input[name="password"]').press("Enter")
+    step.locator('button[type="submit"]').click()
+    step = page.locator("ak-stage-password")
+    step.locator('input[name="password"]').fill(password, timeout=WAIT)
+    step.locator('button[type="submit"]').click()
 
 
 def proxmox_open_login(page, picture_name=None):
@@ -114,7 +120,10 @@ with sync_playwright() as playwright:
         except Exception as error:  # pylint: disable=broad-except
             print(f"FAILED in {run.__name__} at {pages[-1].url}: {error}", file=sys.stderr)
             failed.append(run.__name__)
-            pages[-1].screenshot(path=folder / f"failed-{run.__name__}.png")
+            try:
+                pages[-1].screenshot(path=folder / f"failed-{run.__name__}.png", timeout=WAIT)
+            except Exception as picture_error:  # pylint: disable=broad-except
+                print(f"no picture of the failure: {picture_error}", file=sys.stderr)
     browser.close()
 
 sys.exit(1 if failed else 0)
