@@ -22,8 +22,8 @@ temporary machine, tests the project on it, and throws it away.
 ## How the test works
 
 ```text
-GitHub's temporary machine
- └─ Proxmox, in a virtual machine      start-proxmox.sh, install-proxmox.sh
+GitHub's temporary machine (Ubuntu)
+ └─ Debian 13 VM, turned into Proxmox  start-proxmox.sh, install-proxmox.sh
      └─ private network 10.10.10.0/24  setup-network.sh
          ├─ identity  10.10.10.10      terraform/, prepare-servers.sh
          └─ apps      10.10.10.11      (LXC containers)
