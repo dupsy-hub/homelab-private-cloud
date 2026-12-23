@@ -7,6 +7,16 @@ on:
   pull_request:
     paths: [scripts/**, terraform/**, ansible/**, requirements.txt, .github/workflows/e2e.yml]
   workflow_dispatch:
+    inputs:
+      live:
+        description: Keep the cloud open afterwards, to look at it through Tailscale
+        type: boolean
+        default: false
+      minutes:
+        description: How long to keep it open
+        type: choice
+        options: ["30", "60", "90"]
+        default: "60"
 
 permissions:
   contents: read
@@ -19,7 +29,7 @@ jobs:
   proxmox:
     name: proxmox
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.live && 150 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,6 +62,14 @@ jobs:
       - name: Check the servers
         run: scripts/check-servers.sh
 
+      - name: Use your own password for the live look
+        if: inputs.live
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: |
+          scripts/create-secrets.sh
+          scripts/use-password.sh
+
       - name: Set up the servers with Ansible
         run: scripts/ansible.sh
 
@@ -65,6 +83,37 @@ jobs:
 
       - name: Check the login system
         run: scripts/check-login.sh
+
+      - name: Take pictures of the logins
+        run: |
+          servers=$(scripts/terraform.sh output -json servers)
+          scripts/on-proxmox.sh scripts/add-names.sh pve.home.arpa=10.10.10.1 \
+            "auth.home.arpa=$(jq -r .identity <<<"$servers")" "grafana.home.arpa=$(jq -r .apps <<<"$servers")"
+          ssh -F work/ssh_config -o ExitOnForwardFailure=yes -f -N -D 127.0.0.1:1081 proxmox
+          pip install --quiet playwright==1.66.1
+          python -m playwright install --with-deps --only-shell chromium >/dev/null
+          python scripts/take-screenshots.py work/screenshots
+
+      - name: Keep the pictures
+        if: always() && hashFiles('work/screenshots/*.png') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: work/screenshots
+          retention-days: 30
+
+      - name: Join the Tailscale network
+        if: inputs.live
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          hostname: homelab-demo
+
+      - name: Stay open for a live look
+        if: inputs.live
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: scripts/live-demo.sh "$MINUTES"
 
       - name: Show the logs of Authentik and Grafana if something failed
         if: failure() || cancelled()

@@ -27,6 +27,7 @@ settings=(
   # Groups come from Authentik at every login, but only existing ones count.
   --groups-claim groups --groups-autocreate 0 --groups-overwrite 1
   --comment "Log in with Authentik"
+  --default 1 # the login page offers Authentik first; root stays a choice
 )
 if pveum realm list --output-format json | grep -q "\"realm\":\"$realm\""; then
   pveum realm modify "$realm" "${settings[@]}"
